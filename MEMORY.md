@@ -1,6 +1,6 @@
 # MEMORY.md — Memoria del proyecto BG Eraser
 
-> Leer completo ANTES de cualquier acción. Actualizar DESPUÉS de cada cambio (ver `AGENT.md`).
+> Leer completo ANTES de cualquier acción. Actualizar DESPUÉS de cada cambio (ver `AGENTS.md`).
 > Idioma de trabajo con el usuario: **español**.
 
 ## Qué es
@@ -24,7 +24,7 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 | `start_server.bat` | Arranque manual del servidor Flask |
 | `USUARIO_GUIA.txt` | Manual de usuario (español) |
 | `docs/index.html` | Versión estática (GitHub Pages) |
-| `MEMORY.md`, `AGENT.md`, `AGENTS.md` | Memoria y reglas del agente |
+| `MEMORY.md`, `AGENTS.md` | Memoria y reglas del agente (estándar `AGENTS.md`) |
 
 ## Historial de cambios
 ### 2026-11-12 — Reparación de la versión local
@@ -41,7 +41,10 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 - `preload.js` tenía error de sintaxis (comilla sin cerrar en `exposeInMainWorld('electron, {`) → corregido; `.exe` reconstruido.
 - `package.json` limpiado (quitadas dependencias vite/electron-builder sin uso, versión 1.1.0, script `pack` → `build.ps1`). Eliminados `public/` y `package-lock.json`.
 - Creada versión estática `docs/index.html`: quitar fondo con `@imgly/background-removal@1.7.0` (CDN jsdelivr, modelo desde `staticimgly.com`, CORS `*`) y retoque (brillo, contraste, saturación, sombras, luces altas) con Canvas. Modos Individual / Lote / Retoque.
-- Creados `MEMORY.md`, `AGENT.md`, `AGENTS.md`, `README.md`, `.gitignore`.
+- Creados `MEMORY.md`, `AGENTS.md`, `README.md`, `.gitignore`.
+
+### 2026-11-30 — Migración a AGENTS.md
+- Eliminado `AGENT.md`; todas las reglas viven ahora solo en `AGENTS.md` (estándar). Referencias actualizadas.
 - Repo público `jzgapps/bgeraser` creado (commit inicial `052dce4`, rama `main`, 14 archivos de código).
 - GitHub Pages activado (`main` → `/docs`); build `built` y https://jzgapps.github.io/bgeraser/ responde HTTP 200 con el botón Procesar.
 - Para publicar cambios: editar `docs/`, `git add -A; git commit; git push` (Pages redepliega solo, ~30 s).
