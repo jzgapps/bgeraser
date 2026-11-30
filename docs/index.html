@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BG Eraser - Removedor de fondos y retoque (100% en tu navegador)</title>
+<style>
+  :root {
+    --primary: #6366f1; --primary-dark: #4f46e5; --bg: #f8fafc; --card: #fff;
+    --text: #1e293b; --muted: #64748b; --ok: #10b981; --err: #ef4444; --line: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px 16px 60px; }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+  .modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .mode { padding: 8px 18px; border: 2px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; font-size: .9rem; }
+  .mode.active { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .drop { border: 2px dashed var(--muted); border-radius: 14px; padding: 36px 16px; text-align: center; cursor: pointer; background: #fff; transition: .2s; }
+  .drop:hover, .drop.over { border-color: var(--primary); background: #eef2ff; }
+  .drop small { color: var(--muted); }
+  .files { margin: 12px 0; display: grid; gap: 6px; }
+  .file { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; font-size: .85rem; }
+  .file span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file span:last-child { color: var(--muted); flex: none; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; display: none; }
+  .panel.show { display: block; }
+  .panel h3 { margin: 0 0 10px; font-size: 1rem; }
+  .row { display: grid; grid-template-columns: 110px 1fr 56px; align-items: center; gap: 10px; margin: 8px 0; font-size: .85rem; }
+  .row output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .go { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  .go:hover:not(:disabled) { background: var(--primary-dark); }
+  .go:disabled { background: var(--muted); cursor: not-allowed; }
+  .status { margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: .88rem; display: none; }
+  .status.show { display: block; }
+  .status.info { background: #eef2ff; color: var(--primary-dark); }
+  .status.error { background: #fee2e2; color: #b91c1c; }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .2s; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card.err { border-left: 4px solid var(--err); }
+  .thumb { height: 180px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .name { font-size: .8rem; margin: 8px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dl { display: block; text-align: center; padding: 7px; border-radius: 8px; background: var(--ok); color: #fff; text-decoration: none; font-size: .85rem; }
+  footer { margin-top: 36px; color: var(--muted); font-size: .8rem; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BG Eraser</h1>
+  <p class="sub">Quita fondos y retoca fotos. Todo ocurre en tu navegador: tus imágenes nunca se suben a ningún servidor.</p>
+
+  <div class="modes" id="modes">
+    <button class="mode active" data-mode="individual">Individual</button>
+    <button class="mode" data-mode="batch">Lote</button>
+    <button class="mode" data-mode="retouch">Retoque</button>
+  </div>
+
+  <div class="drop" id="drop">
+    <div><strong>Haz clic o arrastra imágenes aquí</strong></div>
+    <small>JPG, PNG, WebP, BMP (máx. 50 MB cada una)</small>
+  </div>
+  <input type="file" id="picker" accept="image/*" hidden>
+
+  <div class="files" id="files"></div>
+
+  <div class="panel" id="retouchPanel">
+    <h3>Ajustes de retoque</h3>
+    <div class="row"><label for="brightness">Brillo</label><input type="range" id="brightness" min="0.5" max="2" step="0.05" value="1"><output></output></div>
+    <div class="row"><label for="contrast">Contraste</label><input type="range" id="contrast" min="0.5" max="2" step="0.05" value="1"><output></output></div>
+    <div class="row"><label for="saturation">Saturación</label><input type="range" id="saturation" min="0" max="2" step="0.05" value="1"><output></output></div>
+    <div class="row"><label for="shadows">Sombras</label><input type="range" id="shadows" min="-0.5" max="0.5" step="0.05" value="0"><output></output></div>
+    <div class="row"><label for="highlights">Luces altas</label><input type="range" id="highlights" min="-0.5" max="0.5" step="0.05" value="0"><output></output></div>
+  </div>
+
+  <button class="go" id="go" disabled>Procesar</button>
+
+  <div class="status" id="status"><span id="statusText"></span><div class="bar"><i id="barFill"></i></div></div>
+  <div class="results" id="results"></div>
+
+  <footer>
+    La primera remoción de fondo descarga el modelo de IA (~40-80 MB) y queda en caché del navegador.<br>
+    Remoción de fondo con <a href="https://github.com/imgly/background-removal-js" target="_blank" rel="noopener">@imgly/background-removal</a>.
+  </footer>
+</div>
+
+<script type="module">
+const MAX_BYTES = 50 * 1024 * 1024;
+const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'];
+const $ = (id) => document.getElementById(id);
+
+let mode = 'individual';
+let files = [];
+let removeBackground = null;   // se importa solo cuando hace falta
+
+const fmt = (b) => b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+
+function showStatus(msg, kind = 'info', pct = null) {
+  const s = $('status');
+  s.className = 'status show ' + kind;
+  $('statusText').textContent = msg;
+  $('barFill').parentElement.style.display = pct === null ? 'none' : 'block';
+  if (pct !== null) $('barFill').style.width = pct + '%';
+}
+const hideStatus = () => { $('status').className = 'status'; };
+
+function renderFiles() {
+  const box = $('files');
+  box.replaceChildren(...files.map((f) => {
+    const row = document.createElement('div');
+    row.className = 'file';
+    const n = document.createElement('span'); n.textContent = f.name;
+    const s = document.createElement('span'); s.textContent = fmt(f.size);
+    row.append(n, s);
+    return row;
+  }));
+  $('go').disabled = files.length === 0;
+}
+
+function addFiles(list) {
+  const valid = [];
+  for (const f of list) {
+    if (!OK_TYPES.includes(f.type)) { showStatus('Formato no soportado: ' + f.name, 'error'); continue; }
+    if (f.size > MAX_BYTES) { showStatus('Archivo demasiado grande (>50 MB): ' + f.name, 'error'); continue; }
+    valid.push(f);
+  }
+  if (!valid.length) return;
+  hideStatus();
+  files = mode === 'individual' ? [valid[0]] : valid;
+  renderFiles();
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+  $('picker').multiple = m !== 'individual';
+  $('retouchPanel').classList.toggle('show', m === 'retouch');
+  if (m === 'individual' && files.length > 1) { files = files.slice(0, 1); renderFiles(); }
+}
+
+function bindSliders() {
+  document.querySelectorAll('#retouchPanel input[type=range]').forEach((r) => {
+    const out = r.parentElement.querySelector('output');
+    const upd = () => { out.textContent = Number(r.value).toFixed(2); };
+    r.addEventListener('input', upd); upd();
+  });
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen')); };
+    img.src = url;
+  });
+}
+
+const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
+
+async function retouchFile(file, p) {
+  const img = await loadImage(file);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const id = ctx.getImageData(0, 0, c.width, c.height);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i] * p.brightness, g = d[i + 1] * p.brightness, b = d[i + 2] * p.brightness;
+    r = (r - 128) * p.contrast + 128; g = (g - 128) * p.contrast + 128; b = (b - 128) * p.contrast + 128;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b);
+    r = lum + (r - lum) * p.saturation; g = lum + (g - lum) * p.saturation; b = lum + (b - lum) * p.saturation;
+    const l = clamp(lum) / 255;
+    const lift = l < 0.5 ? p.shadows * (1 - l * 2) * 255 : p.highlights * (l * 2 - 1) * 255;
+    d[i] = clamp(r + lift); d[i + 1] = clamp(g + lift); d[i + 2] = clamp(b + lift);
+  }
+  ctx.putImageData(id, 0, 0);
+  return new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error('No se pudo generar la imagen')), 'image/png'));
+}
+
+async function ensureModel() {
+  if (removeBackground) return;
+  showStatus('Cargando motor de IA…', 'info', 0);
+  const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  removeBackground = mod.removeBackground || mod.default?.removeBackground;
+  if (!removeBackground) throw new Error('No se pudo cargar el motor de IA');
+}
+
+function addResult(name, blob, suffix, err) {
+  const card = document.createElement('div');
+  card.className = 'card' + (err ? ' err' : '');
+  const n = document.createElement('div'); n.className = 'name'; n.textContent = name; n.title = name;
+  if (err) {
+    const m = document.createElement('div'); m.className = 'name'; m.textContent = 'Error: ' + err;
+    card.append(n, m);
+  } else {
+    const url = URL.createObjectURL(blob);
+    const t = document.createElement('div'); t.className = 'thumb';
+    const im = document.createElement('img'); im.src = url; im.alt = name; t.append(im);
+    const a = document.createElement('a'); a.className = 'dl'; a.href = url; a.textContent = 'Descargar PNG';
+    a.download = name.replace(/\.[^.]+$/, '') + suffix + '.png';
+    card.append(t, n, a);
+  }
+  $('results').prepend(card);
+}
+
+async function run() {
+  if (!files.length) return;
+  const btn = $('go');
+  btn.disabled = true;
+  $('results').replaceChildren();
+  try {
+    const params = mode === 'retouch' ? {
+      brightness: +$('brightness').value, contrast: +$('contrast').value, saturation: +$('saturation').value,
+      shadows: +$('shadows').value, highlights: +$('highlights').value
+    } : null;
+    if (!params) await ensureModel();
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const base = (i / files.length) * 100;
+      showStatus(`Procesando ${i + 1} de ${files.length}: ${f.name}`, 'info', base);
+      try {
+        const blob = params
+          ? await retouchFile(f, params)
+          : await removeBackground(f, {
+              output: { format: 'image/png' },
+              progress: (key, cur, tot) => {
+                if (tot) showStatus(`Procesando ${i + 1} de ${files.length}: ${f.name} (${key.split(':')[0]})`, 'info', base + (cur / tot) * (100 / files.length));
+              }
+            });
+        addResult(f.name, blob, params ? '_retoque' : '_sin_fondo');
+      } catch (e) {
+        addResult(f.name, null, '', e.message || 'fallo al procesar');
+      }
+    }
+    showStatus('Listo. Descarga tus imágenes abajo.', 'info', 100);
+  } catch (e) {
+    showStatus('Error: ' + (e.message || e), 'error');
+  } finally {
+    btn.disabled = files.length === 0;
+  }
+}
+
+$('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'); if (b) setMode(b.dataset.mode); });
+$('drop').addEventListener('click', () => $('picker').click());
+$('drop').addEventListener('dragover', (e) => { e.preventDefault(); $('drop').classList.add('over'); });
+$('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
+$('drop').addEventListener('drop', (e) => { e.preventDefault(); $('drop').classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+$('picker').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+$('go').addEventListener('click', run);
+bindSliders();
+</script>
+</body>
+</html>

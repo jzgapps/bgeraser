@@ -1,0 +1,17 @@
+{
+  "name": "bg-eraser",
+  "productName": "BG Eraser",
+  "version": "1.1.0",
+  "description": "Local Background Removal and Photo Retouching Application",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "powershell -ExecutionPolicy Bypass -File build.ps1"
+  },
+  "keywords": ["background", "removal", "photo", "retouching", "withoutbg", "ai"],
+  "author": "SENA",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^30.5.1"
+  }
+}

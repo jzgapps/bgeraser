@@ -1,0 +1,8 @@
+node_modules/
+dist/
+uploads/
+outputs/
+outputs_retouch/
+__pycache__/
+*.pyc
+*.log

@@ -1,0 +1,135 @@
+BG Eraser - GUIA DE USUARIO
+=========================
+
+VERSION: 1.0 - Noviembre 2026
+
+================================================================
+1. INTRODUCCIÓN
+----------------------------------------------------------------
+BG Eraser es una aplicacion web local para:
+  - Remover fondos de imagenes de forma inteligente
+  - Aplicar retoques fotográficos profesionales
+  
+Todo el procesamiento se realiza en su computadora (offline).
+No es necesario enviar imagenes a servidores externos.
+
+================================================================
+2. REQUERIMIENTOS DEL SISTEMA
+----------------------------------------------------------------
+- Sistema operativo: Windows 10/11 (x64 recomendado)
+- Memoria RAM: 4GB minimo, 8GB recomendado
+- Espacio en disco: 2GB para los modelos ONNX
+- Navegador: Chrome, Edge, Firefox o navegadores modernos
+
+================================================================
+3. INSTALACIÓN Y PREPARACIÓN
+----------------------------------------------------------------Paso 1: Instalar Python 3.14 o superior desde https://python.org
+
+Paso 2: Abrir la terminal (símbolo del sistema o PowerShell) e instalar las dependencias:
+  pip install flask withoutbg pillow opencv-python
+
+Paso 3: Descargar o clonar este repositorio en: D:\Info Usuarios\SENA\Desktop\Apps REA\bgEraser
+
+Paso 4: Iniciar el servidor:
+  - Abrir una terminal en la carpeta bgEraser
+  - Ejecutar: python app.py
+  
+La aplicacion se levantara en: http://127.0.0.1:5000
+
+================================================================
+4. GUÍA RÁPIDA DE USO
+----------------------------------------------------------------Abra su navegador y visite: http://127.0.0.1:5000
+
+PASO 1: Seleccione el modo de procesamiento
+  - Individual: Una imagen a la vez
+  - Lote: Multiple imagenes a la vez  
+  - Retoque: Ajustes de brillo, contraste, saturacion, sombras y destellos
+
+PASO 2: Suba una o multiples imagenes
+  - Arrastre las imagenes al area indicada o haga clic para explorar
+  - Formatos soportados: JPG, PNG, HEIC, WebP, BMP, TIFF
+  - Cada imagen debe ser menor a 50MB
+
+PASO 3: Procesar
+  - Para modo Individual o Lote: Haga clic en el área de procesamiento
+  - Para modo Retoque: Ajuste los sliders (Brillo, Contraste, Saturación, Sombras, Destellos)
+  - Haga clic en el botón "Procesar" o "Iniciar"
+
+PASO 4: Descargar resultados
+  - Las imágenes procesadas aparecerán en la sección de resultados
+  - Use el botón "Descargar" junto a cada imagen para guardarla
+  - Las imágenes se guardan en formato PNG con transparencia
+
+================================================================
+5. MODOS DE PROCESAMIENTO
+
+5.1 Modo Individual
+--------------------
+- Procesa una imagen a la vez
+- Ideal para controlar cada imagen individualmente
+- El fondo se remove y se guarda como PNG
+
+5.2 Modo Lote
+-------------
+- Procesa multiples imagenes seguidas
+- La primera imagen tarda más (cargando el modelo)
+- Las siguientes son más rápidas
+- Útil para procesar muchas imágenes de una sola vez
+
+5.3 Modo Retoque Fotográfico
+----------------------------
+- Ajustes finos de la imagen
+- Sliders disponibles:
+  * Brillo: Controla la claroscuridad (0.5x a 2.0x)
+  * Contraste: Diferencia entre areas claras y obscuras (0.5x a 2.0x)
+  * Saturación: Intensidad de los colores (0.5x a 2.0x)
+  * Sombras: Recupera detalle en areas oscuras (-0.5 a +0.5)
+  * Destellos: Recupera detalle en areas muy brillantes (-0.5 a +0.5)
+
+================================================================
+6. SOLUCIÓN DE PROBLEMAS
+
+SI EL SERVIDOR SE DETIENE DE IMPREVISTO:
+- Verifique que tiene suficiente memoria RAM disponible
+- Cierre otras aplicaciones que usen el navegador
+- Reinicie el servidor con: Ctrl+C y luego "python app.py"
+- Asegurese de que no haya archivos bloqueados en las carpetas "uploads" o "outputs"
+
+ERRORes COMUNES:
+- "Archivo no válido": Formato de imagen no soportado o archivo muy grande (>50MB)
+- "Procesamiento fallado": La imagen pudo ser muy compleja para el modelo local
+- El servidor no responde: Verifique que el proceso de Python still se ejecuta
+- Imagen en blanco: Intente con una imagen de resolución diferente
+
+REINICIAR EL SERVIDOR MANUALMENTE:
+1. Detenga el proceso actual: Presione Ctrl+C en la terminal
+2. Espere unos segundos
+3. Inicie nuevamente: python app.py
+4. Verifique que dice "Serving Flask app 'app'" y "Running on http://127.0.0.1:5000"
+
+================================================================
+5. EMPAQUETADO EN WINDOWS
+
+La aplicacion puede ejecutarse como aplicacion escrituputal:
+- Ejecutable: BGEraser.exe
+- Ubicación: carpeta dist/win-x64-unpacked/BG Eraser.exe
+- El ejecutable inicia Python solo; si no lo encuentra, muestra un mensaje de ayuda
+- Para ejecutar: doble clic sobre BGEraser.exe
+
+O usar la versón web:
+- Asegurese de que el puerto 5000 no esté ocupado por otra aplicacion
+- Cierre cualquier otra instancia de python o Flask
+
+================================================================
+6. SOPORTE Y LIMITACIONES
+
+Limitaciones del modelo local:
+- El modelo sin (withoutbg) usa pesos ONNX locales
+- Primera carga requiere descarga de ~1.5GB desde Hugging Face
+- Después del primer uso, el modelo se cachea localmente
+- Formatos HEIC pueden requerir software adicional
+- Imagenes muy grandes (>4096px) pueden ser recortadas
+
+Soporte técnico:
+- Para issues, visite: GitHub Issues del proyecto
+- Contacto: Verifique el archivo LICENSE para información de contacto

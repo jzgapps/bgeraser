@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BG Eraser - Removedor de Fondos Local</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --background: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        /* Upload area */
+        .upload-area {
+            border: 2px dashed var(--muted);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            margin: 20px 0;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .upload-label {
+            cursor: pointer;
+            color: var(--muted);
+            transition: color 0.3s ease;
+        }
+
+        .upload-area:hover .upload-label {
+            color: var(--primary);
+        }
+
+        /* File list */
+        .file-list {
+            margin: 20px 0;
+        }
+
+        .file-item {
+            background: var(--card);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-icon {
+            width: 32px;
+            height: 32px;
+            background: var(--background);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .file-name {
+            font-size: 0.85rem;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .file-size {
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .remove-file {
+            color: var(--muted);
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .remove-file:hover {
+            background: var(--error);
+            color: white;
+        }
+
+        /* Mode buttons */
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .mode-btn {
+            padding: 8px 16px;
+            border: 2px solid var(--muted);
+            border-radius: 20px;
+            background: white;
+            color: var(--muted);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-btn.active {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .mode-btn:hover:not(.active) {
+            border-color: var(--primary);
+        }
+
+        .process-btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 10px;
+            background: var(--primary);
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .process-btn:hover {
+            background: var(--primary-dark);
+        }
+
+        /* Controls */
+        .controls {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+            color: var(--muted);
+        }
+
+        .control-group input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--muted);
+            border-radius: 6px;
+            background: var(--background);
+            color: var(--text);
+            font-size: 0.85rem;
+        }
+
+        .control-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* Results */
+        .results {
+            margin-top: 30px;
+        }
+
+        .result-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 15px 0;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .result-card.visible {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-card.success {
+            border-left: 4px solid var(--success);
+        }
+
+        .result-card.error {
+            border-left: 4px solid var(--error);
+        }
+
+        .result-card img {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 10px;
+            object-fit: contain;
+        }
+
+        .result-filename {
+            font-size: 0.85rem;
+            color: var(--text);
+            margin-top: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 250px;
+        }
+
+        .result-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .download-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .download-btn:hover {
+            opacity: 0.9;
+        }
+
+        .download-btn.success {
+            background: var(--success);
+            color: white;
+        }
+
+        .download-btn.error {
+            background: var(--error);
+            color: white;
+        }
+
+        .download-btn.disabled {
+            background: var(--muted);
+            color: white;
+            cursor: not-allowed;
+        }
+
+        /* Status */
+        .status {
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin: 10px 0;
+            display: none;
+        }
+
+        .status.visible {
+            display: block;
+        }
+
+        .status.success {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .status.error {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--error);
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: var(--card);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-top: 5px;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--muted);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* No JS fallback */
+        .no-js .upload-area {
+            border-style: solid;
+        }
+
+        @media (max-width: 480px) {
+            .upload-area {
+                padding: 20px 10px;
+            }
+            .file-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .file-name {
+                max-width: 100%;
+            }
+            .result-filename {
+                max-width: 100%;
+            }
+        }
+    </style>
+
+    <script>
+        // Inicializar todo después de DOMContentLoaded
+        document.addEventListener('DOMContentLoaded', function() {
+            // Verificar si estamos en modo Electron o Flask standalone
+            const isElectron = window.electron !== undefined;
+            
+            // Elementos del DOM
+            const uploadArea = document.querySelector('.upload-area');
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.multiple = true;
+            fileInput.accept = 'image/*, .heic, .HEIC';
+            fileInput.style.display = 'none';
+            
+            let filesData = [];
+            let currentMode = 'individual';
+
+            // Verificar File API support
+            const supportFileAPI = typeof FileReader !== 'undefined';
+
+            // Función para limpiar la lista de archivos
+            function clearFileList() {
+                const fileListDiv = document.querySelector('.file-list');
+                if (fileListDiv) {
+                    fileListDiv.innerHTML = '';
+                }
+            }
+
+            // Función para formatear bytes
+            function formatBytes(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            }
+
+            // Mostrar error
+            function showError(message) {
+                const statusDiv = document.createElement('div');
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `<strong>Error:</strong> ${message}`;
+                uploadArea.parentNode.insertBefore(statusDiv, uploadArea.nextSibling);
+                setTimeout(() => statusDiv.remove(), 5000);
+            }
+
+            // Ocultar estado
+            function hideStatus() {
+                const existing = uploadArea.parentNode.querySelector('.status');
+                if (existing) existing.remove();
+            }
+
+            // Mostrar estado de procesamiento
+            function showStatus(type, message) {
+                const statusDiv = document.createElement('div');
+                statusDiv.className = `status ${type}`;
+                statusDiv.innerHTML = `<strong>${type.charAt(0).toUpperCase() + type.slice(1)}:</strong> ${message}`;
+                uploadArea.parentNode.insertBefore(statusDiv, uploadArea.nextSibling);
+            }
+
+            // Área de upload - click
+            uploadArea.addEventListener('click', function() {
+                fileInput.click();
+            });
+
+            // Drag and drop
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function() {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files);
+            });
+
+            // Input de archivo change
+            fileInput.addEventListener('change', function(e) {
+                handleFiles(e.target.files);
+            });
+
+            // Botones de modo
+            const modeButtons = document.querySelectorAll('.mode-btn');
+            modeButtons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // Remover active de todos
+                    modeButtons.forEach(b => b.classList.remove('active'));
+                    // Agregar active al seleccionado
+                    this.classList.add('active');
+                    
+                    // Mostrar/oc controles de retoque
+                    const retouchControls = document.getElementById('retouchControls');
+                    if (this.dataset.mode === 'retouch') {
+                        retouchControls.style.display = 'block';
+                    } else {
+                        retouchControls.style.display = 'none';
+                    }
+                    
+                    currentMode = this.dataset.mode;
+                });
+            });
+
+            // Crear input de archivo oculto
+            fileInput.style.display = 'none';
+            document.body.appendChild(fileInput);
+
+            // Manejo de archivos
+            function handleFiles(files) {
+                // Limpiar selección anterior
+                filesData = [];
+                clearFileList();
+
+                const validFiles = [];
+                const allowedTypes = ['.jpg', '.jpeg', '.png', '.heic', '.HEIC', '.webp', '.bmp', '.tif', '.tiff'];
+
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+
+                    if (allowedTypes.includes(ext) && file.size < 50 * 1024 * 1024) {
+                        const reader = new FileReader();
+                        
+                        reader.onload = function(e) {
+                            filesData.push({
+                                name: file.name,
+                                size: file.size,
+                                type: file.type,
+                                data: e.target.result
+                            });
+                            updateFileList();
+                        };
+                        
+                        if (supportFileAPI) {
+                            reader.readAsDataURL(file);
+                        }
+                        validFiles.push(file);
+                    } else {
+                        showError(`Archivo no válido: ${file.name}`);
+                    }
+                }
+
+                if (validFiles.length === 0 && files.length > 0) {
+                    showError('No hay archivos válidos para subir');
+                }
+            }
+
+            function updateFileList() {
+                const fileListDiv = document.querySelector('.file-list');
+                if (!fileListDiv) return;
+                fileListDiv.innerHTML = '';
+
+                filesData.forEach((file) => {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item';
+                    fileItem.innerHTML = `
+                        <div class="file-info">
+                            <div class="file-icon">✓</div>
+                            <span class="file-name">${file.name}</span>
+                        </div>
+                        <span class="file-size">${formatBytes(file.size)}</span>
+                    `;
+                    fileListDiv.appendChild(fileItem);
+                });
+            }
+
+            // Form submission
+            const uploadForm = document.getElementById('uploadForm');
+            if (uploadForm) {
+                uploadForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    const activeMode = document.querySelector('.mode-btn.active');
+                    if (!activeMode) {
+                        showError('Seleccione un modo de procesamiento');
+                        return;
+                    }
+
+                    currentMode = activeMode.dataset.mode;
+
+                    // Validar que tengamos archivos
+                    if (filesData.length === 0) {
+                        showError('No hay archivos seleccionados para procesar');
+                        return;
+                    }
+
+                    // Mostrar estado de carga
+                    showStatus('procesando', 'Procesando...');
+
+                    const formData = new FormData();
+                    formData.append('mode', currentMode);
+
+                    // Convertir data URLs a archivos reales (Flask necesita nombre y binario)
+                    for (const file of filesData) {
+                        try {
+                            const resp = await fetch(file.data);
+                            const blob = await resp.blob();
+                            formData.append('files', new File([blob], file.name || 'imagen.png', { type: blob.type }));
+                        } catch (err) {
+                            showError('Error al preparar el archivo: ' + file.name);
+                            hideStatus();
+                            return;
+                        }
+                    }
+
+                    // Agregar parámetros de retoque si corresponde
+                    if (currentMode === 'retouch') {
+                        const brightness = parseFloat(document.getElementById('brightness').value);
+                        const contrast = parseFloat(document.getElementById('contrast').value);
+                        const saturation = parseFloat(document.getElementById('saturation').value);
+                        const shadows = parseFloat(document.getElementById('shadows').value);
+                        const highlights = parseFloat(document.getElementById('highlights').value);
+                        
+                        formData.append('brightness', brightness);
+                        formData.append('contrast', contrast);
+                        formData.append('saturation', saturation);
+                        formData.append('shadows', shadows);
+                        formData.append('highlights', highlights);
+                    }
+
+                    try {
+                        const response = await fetch('/process', {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        const result = await response.json();
+                        handleResult(result);
+                    } catch (err) {
+                        showError('Error de conexión con el servidor: ' + err.message);
+                        hideStatus();
+                    }
+                });
+            }
+
+            function handleResult(result) {
+                hideStatus();
+
+                const resultsDiv = document.querySelector('.results');
+                if (!resultsDiv) return;
+
+                resultsDiv.innerHTML = '';
+                resultsDiv.classList.add('visible');
+
+                result.results.forEach(r => {
+                    const card = document.createElement('div');
+                    card.className = `result-card visible ${r.success ? 'success' : 'error'}`;
+                    
+                    // Para modo retouch, mostrar parámetros
+                    const paramsHTML = r.parameters ? `
+                        <div class="parameters-small">
+                            <strong>Brillo:</strong> ${r.parameters.brightness}x | 
+                            <strong>Contraste:</strong> ${r.parameters.contrast}x | 
+                            <strong>Saturación:</strong> ${r.parameters.saturation}x | 
+                            <strong>Sombras:</strong> ${r.parameters.shadows} | 
+                            <strong>Destellos:</strong> ${r.parameters.highlights}
+                        </div>
+                    ` : '';
+                    
+                    card.innerHTML = `
+                        ${r.download_url ? `<img src="${r.download_url}" alt="${r.original}" loading="lazy">` : ''}
+                        <div class="result-filename">${r.original}</div>
+                        ${paramsHTML}
+                        ${r.download_url ? `<button class="download-btn success" onclick="window.location.href='${r.download_url}'">Descargar</button>` : 
+                            `<span class="status error">Error: ${r.error || 'Procesamiento fallido'}</span>`}
+                        ${r.success && !r.download_url ? `<button class="download-btn disabled">Procesado</button>` : ''}
+                    `;
+                    resultsDiv.appendChild(card);
+                });
+            }
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <h1>BG Eraser</h1>
+        <p class="subtitle">Removedor de Fondos Local con IA</p>
+
+        <div class="upload-area" id="uploadArea">
+            <label class="upload-label" for="fileInput">
+                <div>Haz clic o arrastra imágenes aquí</div>
+                <p>JPG, PNG, HEIC, WebP (máx. 50 MB cada una)</p>
+            </label>
+            <input type="file" name="files" id="fileInput" style="display:none;">
+            <div class="file-list"></div>
+        </div>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="individual">Individual</button>
+            <button class="mode-btn" data-mode="batch">Lote (Batch)</button>
+            <button class="mode-btn" data-mode="retouch">Retoque</button>
+        </div>
+
+        <form id="uploadForm" action="/process" method="POST" enctype="multipart/form-data">
+            <button type="submit" class="process-btn">Procesar</button>
+        </form>
+
+        <div class="retouch-controls" id="retouchControls" style="display: none; margin-top: 20px;">
+            <div class="controls">
+                <h3>Adjustes de Retoque Fotográfico</h3>
+                <div class="control-group">
+                    <label>Brillo</label>
+                    <input type="range" id="brightness" name="brightness" min="0.5" max="2.0" step="0.1" value="1.0">
+                    <span id="brightnessValue">1.0x</span>
+                </div>
+                <div class="control-group">
+                    <label>Contraste</label>
+                    <input type="range" id="contrast" name="contrast" min="0.5" max="2.0" step="0.1" value="1.0">
+                    <span id="contrastValue">1.0x</span>
+                </div>
+                <div class="control-group">
+                    <label>Saturación</label>
+                    <input type="range" id="saturation" name="saturation" min="0.5" max="2.0" step="0.1" value="1.0">
+                    <span id="saturationValue">1.0x</span>
+                </div>
+                <div class="control-group">
+                    <label>Sombras</label>
+                    <input type="range" id="shadows" name="shadows" min="-0.5" max="0.5" step="0.1" value="0.0">
+                    <span id="shadowsValue">0.0</span>
+                </div>
+                <div class="control-group">
+                    <label>Destellos</label>
+                    <input type="range" id="highlights" name="highlights" min="-0.5" max="0.5" step="0.1" value="0.0">
+                    <span id="highlightsValue">0.0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats" id="stats">
+            <!-- Stats actualizadas por JS -->
+        </div>
+
+        <div class="results" id="results">
+            <!-- Resultados inyectados por JS -->
+        </div>
+    </div>
+</body>
+</html>
