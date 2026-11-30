@@ -42,7 +42,9 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 - `package.json` limpiado (quitadas dependencias vite/electron-builder sin uso, versión 1.1.0, script `pack` → `build.ps1`). Eliminados `public/` y `package-lock.json`.
 - Creada versión estática `docs/index.html`: quitar fondo con `@imgly/background-removal@1.7.0` (CDN jsdelivr, modelo desde `staticimgly.com`, CORS `*`) y retoque (brillo, contraste, saturación, sombras, luces altas) con Canvas. Modos Individual / Lote / Retoque.
 - Creados `MEMORY.md`, `AGENT.md`, `AGENTS.md`, `README.md`, `.gitignore`.
-- Repo `jzgapps/bgeraser` creado y publicado con GitHub Pages (ver estado abajo).
+- Repo público `jzgapps/bgeraser` creado (commit inicial `052dce4`, rama `main`, 14 archivos de código).
+- GitHub Pages activado (`main` → `/docs`); build `built` y https://jzgapps.github.io/bgeraser/ responde HTTP 200 con el botón Procesar.
+- Para publicar cambios: editar `docs/`, `git add -A; git commit; git push` (Pages redepliega solo, ~30 s).
 
 ## Decisiones y trampas conocidas
 - GitHub Pages es estático: **no puede ejecutar Flask**; por eso existe `docs/` separado.
@@ -54,5 +56,5 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 
 ## Pendiente / no verificado
 - Probar la ventana Electron manualmente (solo se verificó que el proceso corre y el título).
-- Probar la versión estática en un navegador real tras publicar (solo se validó sintaxis JS, CDN y CORS).
+- Probar la versión estática en un navegador real (solo se validó: sintaxis JS, CDN, CORS del modelo y que el sitio publicado responde 200; no se ejecutó la IA en un navegador).
 - HEIC no soportado en la versión estática.
