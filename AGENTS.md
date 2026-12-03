@@ -7,6 +7,11 @@
    - registra decisiones/trampas nuevas y ajusta "Pendiente / no verificado".
 3. Si el cambio toca `docs/`, haz commit y push a `main` para que GitHub Pages (`main` → `/docs`) se actualice, y anótalo en `MEMORY.md`.
 4. Responde siempre en **español**.
+5. **Regla de doble cambio**: toda funcionalidad nueva o corrección de comportamiento se implementa en **las tres** implementaciones (Flask `app.py`, web JS `docs/index.html`, web Rust `docs/rust/` + `rust-app/`), se actualiza `spec/behavior.md` (fuente única) y se añade **un test por lado**:
+   - Flask: `pytest` (`tests/test_app.py`).
+   - Rust: `cargo test` (`rust-app/src/`) y/o `wasm-pack test`.
+   - JS/Rust web: gate en `spec/*.mjs` (ej. `node spec/retouch_parity.mjs`).
+   - Excepción: cambios cosméticos (texto, estilo) y este archivo no requieren los 3 lados.
 
 ## Convenciones
 - Entorno Windows + PowerShell: no hay `grep`, `head`, `sed`; usa `Select-String`, `Select-Object`, etc.

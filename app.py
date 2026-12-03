@@ -70,9 +70,8 @@ def remove_background_batch(image_paths: list, output_dir: Path):
         for img_path in image_paths:
             result = model.remove_background(img_path)
             if result is not None:
-                out_path = output_dir / Path(img_path).name
-                # Ensure .png extension for transparency
-                final_path = Path(str(out_path).replace(Path(out_path).suffix, ".png"))
+                # Sufijo del contrato (spec/behavior.md): _sin_fondo, siempre .png
+                final_path = output_dir / f"{Path(img_path).stem}_sin_fondo.png"
                 result.save(str(final_path), "PNG")
                 results.append(str(final_path))
             else:
@@ -101,9 +100,10 @@ def retouch_image(image_path: str, output_path: str, brightness: float = 1.0,
     try:
         # Load image with PIL
         pil_img = Image.open(image_path).convert("RGBA")
-        
+        alpha = pil_img.getchannel("A")   # OpenCV solo acepta 3 canales
+
         # Convert to numpy array for OpenCV processing
-        img_np = np.array(pil_img)
+        img_np = np.array(pil_img)[:, :, :3]
         img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
         
         # Apply brightness adjustment
@@ -129,7 +129,7 @@ def retouch_image(image_path: str, output_path: str, brightness: float = 1.0,
             shadow_mask = img_bgr[:, :, 0] < 128  # Dark pixels
             img_bgr[shadow_mask] = cv2.addWeighted(
                 img_bgr[shadow_mask], 1.0,
-                np.full_like(img_bgr[shadow_mask], 20 * abs(shadows)), 0.0, 0
+                np.full_like(img_bgr[shadow_mask], 20 * abs(shadows)), 1.0, 0
             ).astype(np.uint8)
         
         # Apply highlights recovery
@@ -144,7 +144,8 @@ def retouch_image(image_path: str, output_path: str, brightness: float = 1.0,
         
         # Convert back to PIL
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-        result_img = Image.fromarray(img_rgb, "RGBA")
+        result_img = Image.fromarray(img_rgb, "RGB").convert("RGBA")
+        result_img.putalpha(alpha)
         
         # Save as PNG
         result_img.save(output_path, "PNG")
@@ -257,7 +258,7 @@ def index():
             for file_path in valid_files:
                 # Generate output filename
                 base_name = Path(file_path).stem
-                output_filename = f"{base_name}_retouch.png"
+                output_filename = f"{base_name}_retoque.png"
                 output_path = output_dir / output_filename
                 
                 success = retouch_image(
@@ -304,7 +305,7 @@ def index():
             for file_path in valid_files:
                 # Generate output filename
                 base_name = Path(file_path).stem
-                output_filename = f"{base_name}_nobg.png"
+                output_filename = f"{base_name}_sin_fondo.png"
                 output_path = output_dir / output_filename
                 
                 success = remove_background(file_path, str(output_path))
@@ -387,7 +388,7 @@ def retouch():
                 
                 # Generate output path
                 base_name = Path(file.stem).name
-                output_filename = f"{base_name}_retouch.png"
+                output_filename = f"{base_name}_retoque.png"
                 output_path = output_dir / output_filename
                 
                 # Apply retouching

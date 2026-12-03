@@ -6,3 +6,4 @@ outputs_retouch/
 __pycache__/
 *.pyc
 *.log
+rust-app/target/

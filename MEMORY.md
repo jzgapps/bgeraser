@@ -24,6 +24,9 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 | `start_server.bat` | Arranque manual del servidor Flask |
 | `USUARIO_GUIA.txt` | Manual de usuario (español) |
 | `docs/index.html` | Versión estática (GitHub Pages) |
+| `docs/rust/` | Versión Rust/WASM (GitHub Pages, `/rust/`) — `pkg/` es el WASM compilado |
+| `rust-app/` | Crate Rust (`wasm-bindgen`): retoque + remoción de fondo (tract) en WebAssembly |
+| `spec/` | Especificación compartida entre las 3 implementaciones + tests |
 | `MEMORY.md`, `AGENTS.md` | Memoria y reglas del agente (estándar `AGENTS.md`) |
 
 ## Historial de cambios
@@ -49,6 +52,61 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 - GitHub Pages activado (`main` → `/docs`); build `built` y https://jzgapps.github.io/bgeraser/ responde HTTP 200 con el botón Procesar.
 - Para publicar cambios: editar `docs/`, `git add -A; git commit; git push` (Pages redepliega solo, ~30 s).
 
+### 2026-11-30 — Diagnóstico y reparación del MCP `github` de OpenCode (entorno, no del proyecto)
+- **Síntoma**: MCP `github` → `failed: Error POSTing to endpoint: bad request: Authorization header is badly formatted (HTTP 400)`.
+- **Causa raíz**: el servicio en segundo plano de OpenCode (PID 25916, arrancado 00:20:42 por un proceso ya terminado) **no tenía** `GITHUB_PERSONAL_ACCESS_TOKEN` en su bloque de entorno, así que `"Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}"` en `~/.config/opencode/opencode.json` se resolvía a cadena vacía → GitHub rechaza un `Bearer` sin credencial con ese mensaje exacto.
+- **Pruebas hechas**: (1) matriz curl sin exponer el token: token real → 200; `Bearer` vacío → 400 idéntico al log; sin cabecera → 401 distinto; PAT falsa → 401 distinto. (2) Endpoint eco local + entrada MCP temporal: OpenCode envió `Bearer <EMPTY-CREDENTIALS>` mientras `{env:USERNAME}` sí se resolvía. (3) Lectura directa del entorno del proceso (PEB): token ausente en el servicio, presente (93 car.) en el cliente TUI → por eso `gh` funcionaba en terminales y solo fallaba el MCP.
+- **Corrección aplicada**: `opencode service restart` desde un shell con el token → servicio nuevo PID 13484 (entorno con el token) → `opencode mcp list`: `✓ context7 ✓ github ✓ rea ✓ vercel` (antes `✗ github`).
+- **Limpieza**: sonda temporal `zz-echo-probe` eliminada de la config (JSON verificado), servidor eco y archivos temporales borrados, variable de prueba de registro eliminada; la config global quedó idéntica al original.
+
+### 2026-11-30 — Configuración global de OpenCode
+- Añadida regla global en `~/.config/opencode/AGENTS.md`: en cada proyecto/carpeta modificada se debe crear (si falta) y mantener `AGENTS.md` y `MEMORY.md`.
+- Eliminado el proveedor **APInex** de OpenCode: bloque `provider.apinex` y `model` por defecto (`apinex/free/glm-5.3-flash`) quitados de `opencode.json`, y su entrada borrada de `~/.local/share/opencode/auth.json`. Ahora OpenCode usa el modelo que se elija en la interfaz.
+- Nota: `opencode.json` se reescribió con `ConvertTo-Json` (formato/indentación distintos, contenido igual salvo lo eliminado).
+
+### 2026-12-03 — Puerto a Rust/WASM (Fases 0-2)
+- **Decisiones del usuario**: Pages en `docs/rust/` (mismo repo, URL `/rust/`), inferencia ONNX **real** en Rust, versiones **Electron 1.2.0** y **Rust 0.1.0**.
+- **Fase 0**: rama `rust` creada; `wasm-pack` 0.15.1 instalado como binario precompilado (el `.tar.gz` de GitHub trae un solo `wasm-pack.exe` en la raíz; `cargo install` tarda demasiado).
+- **Fase 1**: crate `rust-app/` + `docs/rust/index.html` (UI reutilizada de `docs/index.html`, `<script type=module>` con glue wasm). `wasm-pack build --target web --out-dir ../docs/rust/pkg`. **Ojo**: `wasm-pack` crea un `.gitignore` dentro de `pkg/` que ignora todo — hay que borrarlo o Pages no sirve los archivos.
+- **Fase 2**: retoque en Rust. Detectadas y corregidas **2 divergencias reales** frente al JS:
+  1. JS hace `l = clamp(lum)/255` con el float **sin redondear**; mi Rust redondeaba antes (`to_u8_clamp(lum)`).
+  2. JS opera en `f64` (doubles) y yo en `f32` → redondeos de borde distintos.
+  - Ahora `apply_retouch` usa `f64` en todo, `clamp255()` sin redondear y `to_u8_clamp()` = ToUint8Clamp (redondeo al par).
+- **Tests**: `cargo test` → 5/5. **`node spec/retouch_parity.mjs`** → 432 combinaciones de sliders × 926.208 bytes → `OK: Rust == JS bit a bit` (exit 0). Es el gate de paridad.
+- Creado `spec/behavior.md` (fuente única de verdad: modos, rangos, fórmula, formatos) y `spec/fetch_model.ps1` (reensambla chunks del CDN).
+- **Fase 3 (en curso)**: descubierto que `ort` **no** puede cargar modelos desde memoria en `wasm32-unknown-unknown` (`commit_from_memory` restringido) → elegido **`tract`** (soporte browser documentado).
+  - Los chunks del modelo están en la **RAÍZ** de `dist/` (`new URL(chunk.name, publicPath)`), **no** en `models/...` (eso da 404).
+  - Modelo por defecto de `@imgly` = `isnet_fp16` (**88.152.708 bytes**, 22 chunks); input `input` [1,3,1024,1024], output `output`.
+  - Preprocesado extraído del JS: resize bilineal 1024² (sin preservar aspecto), luego `(v-128)/256` en planos NCHW; postproceso `máscara * 255`.
+  - `isnet_quint8` = 42 MB, `isnet` (fp32) = 168 MB.
+
+### 2026-12-03 — Puerto a Rust/WASM (Fase 3: inferencia ONNX real)
+- **Elección de runtime** (medido con sondas nativas y WASM):
+  | Modelo | Tamaño | Nativo | WASM (node) |
+  |---|---|---|---|
+  | `isnet_fp16` | 88 MB | **45,5 min** ❌ | no probado |
+  | `isnet_quint8` | 42 MB | 53,1 s | 76,7 s ❌ |
+  | `isnet` (fp32) | 176 MB | 17,5 s | **40,1 s** ✅ (elegido) |
+  - `ort` descartado: `commit_from_memory` **no existe** en `wasm32-unknown-unknown` (confirmado vía docs).
+  - `tract` sí funciona en wasm (compila con `RUSTFLAGS=-C target-feature=+simd128` y `getrandom` feature `js`).
+  - **WASM solo es 1,4× más lento que el nativo** en tract (el cuello de botella es tract, no wasm).
+- **Implementación**: `rust-app/src/segment.rs` (`load_model` + `segment`), replica el pipeline de `@imgly` (resize estirado 1024² **truncado** a u8, normalización NCHW `(v-128)/256`, máscara `ToUint8(v*255)`, resize de vuelta al original, alfa = máscara). Modelo NO versionado: se descarga del CDN en chunks (raíz de `dist/`) con caché `caches.open('bgeraser-model-v1')`.
+- **Validación end-to-end en navegador real**: `test-bg.png` → `test-bg_sin_fondo.png`; fondo → alfa 0 (62,2 % transparente), sujeto → alfa 254; sin errores. La máscara **no** se puede comparar bit a bit con `@imgly` (runtime de inferencia distinto) → contrato IoU, documentado en `spec/behavior.md`.
+- **Tests**: `cargo test` → **9/9** (5 retoque + 4 segmentación: bilineal 2×2→4×4 con valores calculados a mano, truncado TipoUint8, `ToUint8` de negativos/wrap/NaN, planos NCHW). `node spec/retouch_parity.mjs` sigue OK (926.208 bytes).
+- WASM final: **10,5 MB** (`docs/rust/pkg/bgeraser_wasm_bg.wasm`); `load_model` bloquea ~2 s.
+- Trampas: chunks del modelo en la **RAÍZ** de `dist/` (no `models/`); `en()` del bundle devuelve `Uint8Array` → el resize **trunca** (si no lo replicas, la máscara se desvía); `drop(mask)` sobre `&[f32]` no hace nada (warning).
+- **No comprobado**: tiempo real en el navegador publicado (Pages, sin hilos) — medido en Node local (40 s); el `.exe`/Flask no se tocó en esta fase.
+
+### 2026-12-03 — Puerto a Rust/WASM (Fase 4: paridad de modos + regla de doble cambio)
+- **`AGENTS.md`**: añadida la regla 5 de **doble cambio** (toda funcionalidad nueva/corrección → las 3 implementaciones + `spec/behavior.md` + 1 test por lado: `tests/test_app.py` (pytest), `cargo test` (Rust), `spec/*.mjs`).
+- **Creado `tests/test_app.py`** → **6/6 en ~4 min** (el test individual/batch carga el modelo local, ~50 s la primera vez): health, retouch neutro idéntico píxel a píxel (incluye alfa), brillo 2 → 220*2=255, alfa+sombras por el camino OpenCV, individual (alfa con transparencias y opacos) y batch de 2. Leen los archivos vía `download_url` (no hardcodean directorios).
+- **3 bugs reales encontrados y corregidos en `app.py`** (los otros 2 lados ya cumplían el spec):
+  1. **`retouch_image` perdía el camino OpenCV con RGBA**: `cvtColor(..., COLOR_RGB2BGR)` con 4 canales lanzaba excepción → fallback PIL (que no aplica sombras/luces). Ahora separa el alfa (`getchannel("A")`), procesa `[:, :, :3]` y `putalpha` al final.
+  2. **Las sombras no hacían nunca nada**: `cv2.addWeighted(a, 1.0, b, 0.0, 0)` con `beta=0` descarta `b`. Ahora `beta=1.0` (suma `20·|shadows|` a los píxeles oscuros).
+  3. **Sufijos divergentes del spec**: Flask generaba `_nobg`/`_retouch`/`<uuid>.png` (batch); ahora `_sin_fondo` y `_retoque` como el JS y el Rust (el template solo usa `download_url`, no depende de los nombres).
+- `package.json` **1.1.0 → 1.2.0**; `rust-app` ya era 0.1.0.
+- **No comprobado**: el `.exe` empaquetado con estos cambios (falta Fase 6: `build.ps1` + release); el flujo completo en la ventana Electron.
+
 ## Decisiones y trampas conocidas
 - GitHub Pages es estático: **no puede ejecutar Flask**; por eso existe `docs/` separado.
 - `@imgly/background-removal` tiene licencia dual (AGPL / comercial). El repo es público.
@@ -56,8 +114,10 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 - Primera carga del modelo local ~30-60 s; en la web, primera descarga del modelo ~40-80 MB.
 - No usar `electron-packager` con Node 26. No usar `grep`/`head`/`sed` en PowerShell (no existen).
 - `uploads/` y `outputs/` son datos temporales/del usuario: no se versionan (`.gitignore`).
+- **OpenCode**: el servicio en segundo plano usa un *snapshot* del entorno del momento del arranque; si se crea/rota una variable (p. ej. `GITHUB_PERSONAL_ACCESS_TOKEN`) después, `{env:...}` en la config se resuelve vacío y el MCP falla con 400. Solución: `opencode service restart` **desde una terminal que ya tenga la variable**. No confundir con los shells de OpenCode, que sí ven el token (el TUI lo tiene).
 
 ## Pendiente / no verificado
 - Probar la ventana Electron manualmente (solo se verificó que el proceso corre y el título).
 - Probar la versión estática en un navegador real (solo se validó: sintaxis JS, CDN, CORS del modelo y que el sitio publicado responde 200; no se ejecutó la IA en un navegador).
 - HEIC no soportado en la versión estática.
+- No se verificó el arranque automático del servicio de OpenCode tras reiniciar el equipo: si el proceso que lo relanza no tiene el token, el MCP `github` volverá a fallar igual (riesgo: repetir `opencode service restart` desde una terminal nueva).

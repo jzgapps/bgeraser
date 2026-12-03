@@ -1,0 +1,17 @@
+{
+  "name": "bgeraser-wasm",
+  "type": "module",
+  "description": "BG Eraser: retoque y quitar de fondo en WebAssembly",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "bgeraser_wasm_bg.wasm",
+    "bgeraser_wasm.js",
+    "bgeraser_wasm.d.ts"
+  ],
+  "main": "bgeraser_wasm.js",
+  "types": "bgeraser_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
