@@ -105,7 +105,15 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
   2. **Las sombras no hacían nunca nada**: `cv2.addWeighted(a, 1.0, b, 0.0, 0)` con `beta=0` descarta `b`. Ahora `beta=1.0` (suma `20·|shadows|` a los píxeles oscuros).
   3. **Sufijos divergentes del spec**: Flask generaba `_nobg`/`_retouch`/`<uuid>.png` (batch); ahora `_sin_fondo` y `_retoque` como el JS y el Rust (el template solo usa `download_url`, no depende de los nombres).
 - `package.json` **1.1.0 → 1.2.0**; `rust-app` ya era 0.1.0.
-- **No comprobado**: el `.exe` empaquetado con estos cambios (falta Fase 6: `build.ps1` + release); el flujo completo en la ventana Electron.
+- **No comprobado (entonces)**: el `.exe` empaquetado con estos cambios — verificado después en la Fase 6.
+
+### 2026-12-03 — Puerto a Rust/WASM (Fases 5-6: publicación y releases)
+- **Commits**: rama `rust` → commit `4b8e4cb` (20 archivos: `docs/rust/`, `rust-app/` sin `target/`, `spec/`, `tests/`, `app.py`, `package.json` 1.2.0, `AGENTS.md`, `.gitignore` con `rust-app/target/`) → fast-forward a `main` → **push a `origin/main` y `origin/rust`**.
+- **Publicado**: `https://jzgapps.github.io/bgeraser/rust/` → HTTP 200, glue wasm en el HTML, `pkg/bgeraser_wasm_bg.wasm` con `application/wasm`; los 3 modos (Individual/Lote/Retoque) presentes. (404 inicial ~20 s: Pages aún construía.)
+- **Releases creadas** (antes no había ninguna, `gh` autenticado como JZGSena):
+  - `rust-v0.1.0`: zip 2,6 MB de `docs/rust/` (`%TEMP%\rust-v0.1.0.zip`).
+  - `electron-v1.2.0`: `build.ps1` OK → `dist/win-x64-unpacked/` (254 MB, versión 1.2.0 verificada dentro) → zip con **`tar.exe -a -c`** = 103,7 MB (Compress-Archive puede fallar con paths largos de `node_modules`). Nota de la release documenta los 3 bugs corregidos.
+- **`.exe` verificado**: arranca, `/health` → `{"status":"ok"}` y `/` → 200 con form en <4 s; proceso cerrado después. (Sin probar el flujo completo de quitar fondo en la ventana.)
 
 ## Decisiones y trampas conocidas
 - GitHub Pages es estático: **no puede ejecutar Flask**; por eso existe `docs/` separado.
@@ -117,7 +125,8 @@ Aplicación para quitar fondos de imágenes y retocar fotos, en dos formas:
 - **OpenCode**: el servicio en segundo plano usa un *snapshot* del entorno del momento del arranque; si se crea/rota una variable (p. ej. `GITHUB_PERSONAL_ACCESS_TOKEN`) después, `{env:...}` en la config se resuelve vacío y el MCP falla con 400. Solución: `opencode service restart` **desde una terminal que ya tenga la variable**. No confundir con los shells de OpenCode, que sí ven el token (el TUI lo tiene).
 
 ## Pendiente / no verificado
-- Probar la ventana Electron manualmente (solo se verificó que el proceso corre y el título).
-- Probar la versión estática en un navegador real (solo se validó: sintaxis JS, CDN, CORS del modelo y que el sitio publicado responde 200; no se ejecutó la IA en un navegador).
-- HEIC no soportado en la versión estática.
+- **Ventana Electron**: se verificó por HTTP que el `.exe` arranca (`/health` y `/` en 200) pero **no** se ejecutó a mano el flujo subir-imagen → quitar fondo → descargar en la ventana (riesgo: regresión del flujo completo de la UI de Flask; los endpoints sí están cubiertos por `pytest`).
+- **Rendimiento real de `/rust/` en Pages**: los ~40 s por imagen se midieron en Node local; en el navegador publicado solo se cargó la página (riesgo: podría ser más lento en máquinas débiles; el modelo sí se descarga y cachea).
+- HEIC no soportado en la versión estática (ni en la Rust).
+- La máscara Rust vs `@imgly` no se comparó por IoU numérico (solo visual en2 imágenes): contrato de paridad de máscaras no cerrado con número.
 - No se verificó el arranque automático del servicio de OpenCode tras reiniciar el equipo: si el proceso que lo relanza no tiene el token, el MCP `github` volverá a fallar igual (riesgo: repetir `opencode service restart` desde una terminal nueva).
